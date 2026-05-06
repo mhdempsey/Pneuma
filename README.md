@@ -19,6 +19,8 @@ If the printer is offline, messages queue up and print automatically when it rec
 
 ---
 
+![Printed Pneuma receipts spread across a wooden floor](docs/assets/pneuma-receipts.jpg)
+
 ## How It Works
 
 1. A visitor goes to your site and writes a message (text, photo, or both)
