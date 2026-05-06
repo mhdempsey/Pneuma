@@ -1,0 +1,7 @@
+tunnel: YOUR_TUNNEL_ID_OR_NAME
+credentials-file: /Users/YOUR_USER/.cloudflared/YOUR_TUNNEL_ID.json
+
+ingress:
+  - hostname: printer.yourdomain.com
+    service: http://localhost:3141
+  - service: http_status:404

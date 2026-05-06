@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surface hierarchy — light, airy, paper-like */
+  --color-background: #eaf1f8;
+  --color-surface: #f0f5fb;
+  --color-surface-lowest: #e2eaf4;
+  --color-surface-low: #e8eff7;
+  --color-surface-container: #f4f7fc;
+  --color-surface-high: #3a5068;
+  --color-surface-highest: #4a6280;
+  --color-surface-bright: #f8fafd;
+
+  /* Primary — soft blue, matching the background image */
+  --color-primary: #2c5a8a;
+  --color-primary-container: #c0d4ea;
+  --color-on-primary: #ffffff;
+
+  /* Secondary — ink tones */
+  --color-parchment: #1e3348;
+  --color-parchment-dim: #4a6580;
+  --color-parchment-faint: #7a92a8;
+  --color-secondary-container: #dce6f0;
+
+  /* Outline — subtle borders */
+  --color-outline: #9ab0c8;
+  --color-outline-variant: #c8d6e4;
+
+  /* Status */
+  --color-error: #c0543a;
+  --color-success: #3a7a4a;
+
+  /* Typography */
+  --font-serif: "EB Garamond", "Georgia", serif;
+  --font-label: "Work Sans", system-ui, sans-serif;
+  --font-typewriter: "Special Elite", "Courier New", monospace;
+
+  /* Animations */
+  --animate-shake: shake 0.3s ease-in-out;
+  --animate-toast: toast 3s ease-in-out forwards;
+  --animate-fade-in: fadeIn 0.8s ease-out;
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  @keyframes toast {
+    0% { opacity: 0; transform: translateY(-10px); }
+    10% { opacity: 1; transform: translateY(0); }
+    90% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-10px); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+body {
+  font-family: var(--font-serif);
+  background-color: var(--color-background);
+  color: var(--color-parchment);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--color-primary-container);
+  color: var(--color-primary);
+}

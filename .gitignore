@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.db
+*.log
+.DS_Store
+.claude/
+.next/
+.vercel/
+.turbo/
+temp_receipt.png
+Gemini_Generated_Image_*.png
+mhd_httpss.*.png
+receipt*lol*.png
