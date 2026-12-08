@@ -1,15 +1,14 @@
 #!/bin/bash
 
-# Start the print server in a new Terminal tab
-osascript -e 'tell application "Terminal"
-    activate
-    do script "cd ~/Documents/ClaudeCode/print/server && npm run dev"
-end tell'
-
-# Small delay so tabs don't collide
-sleep 1
-
-# Start the Cloudflare tunnel in another tab
-osascript -e 'tell application "Terminal"
-    do script "cloudflared tunnel run pneuma"
-end tell'
+# Use the repository beside this launcher, without a machine-specific path.
+PNEUMA_SERVER_DIR="$(cd "$(dirname "$0")/server" && pwd)" || exit 1
+osascript - "$PNEUMA_SERVER_DIR" <<'APPLESCRIPT'
+on run argv
+    tell application "Terminal"
+        activate
+        do script "cd " & quoted form of (item 1 of argv) & " && npm run dev"
+        delay 1
+        do script "cloudflared tunnel run pneuma"
+    end tell
+end run
+APPLESCRIPT

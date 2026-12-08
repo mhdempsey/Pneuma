@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Redis } from '@upstash/redis';
+import { enqueuePrintJob, type Tier } from '@/lib/printQueue';
+import { enqueueDirectPrint, QueueError } from '@/lib/directPrintQueue';
+import { buildReceiptXml } from '@/lib/printerProtocol';
+
+export const runtime = 'nodejs';
 
 const PRINT_SERVER_URL = (process.env.PRINT_SERVER_URL || '').trim();
 const FRIEND_PASSCODE = (process.env.FRIEND_PASSCODE || '').trim();
@@ -10,29 +14,6 @@ const TIER_CONFIG = {
   friend: { cooldownSeconds: 3, maxMessageLength: 1500, maxImageSize: 4 * 1024 * 1024 },
   public: { cooldownSeconds: 10, maxMessageLength: 500, maxImageSize: 3 * 1024 * 1024 },
 } as const;
-
-type Tier = keyof typeof TIER_CONFIG;
-
-async function enqueueToRedis(job: {
-  name: string;
-  message: string | null;
-  imageBase64: string | null;
-  tier: Tier;
-  createdAt: string;
-}): Promise<boolean> {
-  const url = (process.env.UPSTASH_REDIS_REST_URL || '').trim();
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
-  if (!url || !token) return false;
-
-  try {
-    const redis = new Redis({ url, token });
-    await redis.lpush('pneuma:print-queue', JSON.stringify(job));
-    return true;
-  } catch (err) {
-    console.error('[redis] Enqueue failed:', err);
-    return false;
-  }
-}
 
 async function fallbackToQueue(
   name: string,
@@ -51,7 +32,7 @@ async function fallbackToQueue(
     }
   }
 
-  const queued = await enqueueToRedis({
+  const queueProvider = await enqueuePrintJob({
     name,
     message: message?.trim() || null,
     imageBase64,
@@ -59,11 +40,12 @@ async function fallbackToQueue(
     createdAt: new Date().toISOString(),
   });
 
-  if (queued) {
+  if (queueProvider) {
     return NextResponse.json({
       status: 'queued',
       tier,
       cooldownSeconds: config.cooldownSeconds,
+      queue: queueProvider,
     });
   }
 
@@ -77,10 +59,20 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
 
-    const name = (formData.get('name') as string || 'anon').slice(0, 50);
-    const message = formData.get('message') as string | null;
-    const passcode = formData.get('passcode') as string | null;
-    const image = formData.get('image') as File | null;
+    const nameField = formData.get('name');
+    const messageField = formData.get('message');
+    const passcodeField = formData.get('passcode');
+    const imageField = formData.get('image');
+    if ((nameField !== null && typeof nameField !== 'string')
+      || (messageField !== null && typeof messageField !== 'string')
+      || typeof passcodeField !== 'string'
+      || (imageField !== null && !(imageField instanceof File))) {
+      return NextResponse.json({ error: 'invalid submission' }, { status: 400 });
+    }
+    const name = (nameField || 'anon').slice(0, 50);
+    const message = messageField;
+    const passcode = passcodeField;
+    const image = imageField;
 
     // Validate passcode
     if (!passcode) {
@@ -88,9 +80,9 @@ export async function POST(request: NextRequest) {
     }
 
     let tier: Tier;
-    if (passcode === FRIEND_PASSCODE) {
+    if (FRIEND_PASSCODE && passcode === FRIEND_PASSCODE) {
       tier = 'friend';
-    } else if (passcode === PUBLIC_PASSCODE) {
+    } else if (PUBLIC_PASSCODE && passcode === PUBLIC_PASSCODE) {
       tier = 'public';
     } else {
       return NextResponse.json({ error: 'invalid passcode' }, { status: 401 });
@@ -120,7 +112,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Forward to print server
+    if (process.env.PRINT_DELIVERY_MODE === 'direct') {
+      const createdAt = new Date().toISOString();
+      let receipt;
+      try {
+        receipt = await buildReceiptXml({ name, message: message?.trim() || null, createdAt,
+          imageBuffer: image ? Buffer.from(await image.arrayBuffer()) : undefined });
+      } catch {
+        return NextResponse.json({ error: 'could not read image; use a JPEG or PNG' }, { status: 400 });
+      }
+      await enqueueDirectPrint({ name, message: message?.trim() || null, tier,
+        hasImage: Boolean(image), receipt, createdAt,
+        sender: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown',
+        cooldown: config.cooldownSeconds });
+      return NextResponse.json({ status: 'queued', tier, cooldownSeconds: config.cooldownSeconds, queue: 'direct' });
+    }
+
+    // Legacy Mac server mode remains available for rollback.
     const serverFormData = new FormData();
     serverFormData.append('name', name);
     if (message?.trim()) serverFormData.append('message', message.trim());
@@ -141,7 +149,7 @@ export async function POST(request: NextRequest) {
         signal: controller.signal,
       });
     } catch {
-      // Print server unreachable — queue to Redis
+      // Print server unreachable — queue for the local print server to drain later.
       clearTimeout(timeout);
       return await fallbackToQueue(name, message, image, tier, config);
     } finally {
@@ -149,7 +157,7 @@ export async function POST(request: NextRequest) {
     }
 
     // If the tunnel/server returned a gateway error (502, 503, 504),
-    // treat it like unreachable and queue to Redis
+    // treat it like unreachable and queue for later.
     if (serverResponse.status >= 502 && serverResponse.status <= 504) {
       return await fallbackToQueue(name, message, image, tier, config);
     }
@@ -172,7 +180,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(data, { status: serverResponse.status });
-  } catch {
+  } catch (error) {
+    if (error instanceof QueueError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json(
       { error: 'internal server error' },
       { status: 500 }

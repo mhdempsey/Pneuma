@@ -21,7 +21,7 @@ const DB_PATH = process.env.DB_PATH;
 const PRINTER_TYPE = (process.env.PRINTER_TYPE || 'usb') as 'usb' | 'network';
 const PRINTER_IP = process.env.PRINTER_IP;
 const QUEUE_POLL_INTERVAL = parseInt(process.env.QUEUE_POLL_INTERVAL || '30', 10) * 1000;
-const REMOTE_QUEUE_URL = process.env.REMOTE_QUEUE_URL; // e.g. https://pneuma.mhdempsey.xyz/api/queue
+const REMOTE_QUEUE_URL = process.env.REMOTE_QUEUE_URL; // e.g. https://pneuma.yourdomain.com/api/queue
 
 if (!SERVER_AUTH_TOKEN) {
   console.error('[server] SERVER_AUTH_TOKEN is required. Set it in .env');
@@ -160,7 +160,8 @@ async function drainRemoteQueue(): Promise<void> {
     });
 
     if (!res.ok) {
-      console.error(`[remote-queue] Fetch failed: ${res.status}`);
+      // Upstream error bodies can contain account details or submitted messages.
+      console.error(`[remote-queue] Fetch failed: HTTP ${res.status}`);
       return;
     }
 

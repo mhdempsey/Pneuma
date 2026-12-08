@@ -3,7 +3,7 @@
 import { useState, useEffect, type FormEvent } from 'react';
 
 interface Job {
-  id: number;
+  id: number | string;
   name: string;
   message: string | null;
   tier: string;

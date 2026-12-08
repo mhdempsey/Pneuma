@@ -1,45 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Redis } from '@upstash/redis';
+import { drainPrintJobs } from '@/lib/printQueue';
 
 const SERVER_AUTH_TOKEN = (process.env.SERVER_AUTH_TOKEN || '').trim();
 
+function getErrorDetails(err: unknown): { message: string; cause?: string; code?: string } {
+  if (!(err instanceof Error)) {
+    return { message: String(err) };
+  }
+
+  const details: { message: string; cause?: string; code?: string } = { message: err.message };
+  const cause = (err as Error & { cause?: unknown }).cause;
+  if (cause instanceof Error) {
+    details.cause = cause.message;
+    const code = (cause as NodeJS.ErrnoException).code;
+    if (code) details.code = code;
+  }
+  return details;
+}
+
 /**
- * GET /api/queue — returns and removes all queued messages from Redis.
+ * GET /api/queue — returns and removes queued messages from durable storage.
  * Called by the print server when it comes back online.
  * Requires Bearer auth.
  */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
-  if (!authHeader || authHeader !== `Bearer ${SERVER_AUTH_TOKEN}`) {
+  if (!SERVER_AUTH_TOKEN || !authHeader || authHeader !== `Bearer ${SERVER_AUTH_TOKEN}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  const url = (process.env.UPSTASH_REDIS_REST_URL || '').trim();
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
-  if (!url || !token) {
-    return NextResponse.json({ jobs: [] });
-  }
+  // The old Mac worker must not consume jobs after the printer takes over.
+  if (process.env.PRINT_DELIVERY_MODE === 'direct') return NextResponse.json({ jobs: [], queue: 'direct' });
 
   try {
-    const redis = new Redis({ url, token });
-
-    // Get queue length
-    const len = await redis.llen('pneuma:print-queue');
-    if (len === 0) {
-      return NextResponse.json({ jobs: [] });
-    }
-
-    // Pop all items (oldest first — they were LPUSH'd so oldest is at the right)
-    const jobs: string[] = [];
-    for (let i = 0; i < len; i++) {
-      const job = await redis.rpop('pneuma:print-queue');
-      if (job) jobs.push(typeof job === 'string' ? job : JSON.stringify(job));
-    }
-
-    return NextResponse.json({ jobs });
+    const { jobs, provider } = await drainPrintJobs();
+    return NextResponse.json({ jobs, queue: provider });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('Queue drain error:', msg);
-    return NextResponse.json({ error: 'queue error', detail: msg }, { status: 500 });
+    const details = getErrorDetails(err);
+    console.error('Queue drain error:', details);
+    return NextResponse.json({ error: 'queue error' }, { status: 500 });
   }
 }

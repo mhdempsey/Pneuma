@@ -6,6 +6,11 @@ A web app that lets anyone send messages and photos to your thermal receipt prin
 
 If the printer is offline, messages queue up and print automatically when it reconnects.
 
+Compatible Wi-Fi Epson printers, including the TM-m50, support **direct cloud printing**:
+Vercel stores notes privately and the printer fetches them over HTTPS. Your
+Mac can be off. See [always-on printing setup](docs/always-on-printing.md).
+The local-server instructions below describe the optional legacy mode.
+
 ```
     visitor types a note
            │
@@ -22,6 +27,12 @@ If the printer is offline, messages queue up and print automatically when it rec
 ![Printed Pneuma receipts spread across a wooden floor](docs/assets/pneuma-receipts.jpg)
 
 ## How It Works
+
+In direct cloud mode, the web app validates submissions, converts photos and
+stores receipts privately. The printer polls over HTTPS and confirms delivery.
+Unconfirmed jobs remain in the queue or archive, and no local server is required.
+
+The optional legacy mode works as follows:
 
 1. A visitor goes to your site and writes a message (text, photo, or both)
 2. They enter a passcode and hit send
@@ -55,9 +66,13 @@ If the printer is off or disconnected, messages are saved to a SQLite queue and 
 
 ## Getting Started
 
+For printing without a local computer, follow the
+[direct cloud setup](docs/always-on-printing.md). The steps below set up the
+optional local server and tunnel.
+
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22+
 - An Epson TM-m30III (or compatible ESC/POS printer) connected via USB
 - A Cloudflare account (free tier works) for the tunnel
 - A Vercel account for the frontend
@@ -171,7 +186,9 @@ Each message prints as a formatted receipt:
 
 ### Recommended Printer
 
-**[Epson TM-m30III](https://www.amazon.com/dp/B08551FXC5)** — This is what Pneuma is built and tested on. Compact, reliable, USB + Ethernet, 203 DPI, auto-cutter. Supports 80mm paper.
+The **Epson TM-m50** supports native Server Direct Print over Wi-Fi and has
+been tested with direct cloud delivery. Other ESC/POS printers can use the
+legacy local-server mode below.
 
 ### Other Compatible Printers
 

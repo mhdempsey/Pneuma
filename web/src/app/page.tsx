@@ -226,6 +226,9 @@ export default function Home() {
             <p className="mt-8 text-[#1a2744]/35 text-[13px] font-label">
               built by <a href="https://twitter.com/mhdempsey" target="_blank" rel="noopener noreferrer" className="hover:text-[#1a2744]/60 transition-colors">@mhdempsey</a> · <a href="https://gist.github.com/hzoo/8e778dfeabc90b7443235f463ebdb720" target="_blank" rel="noopener noreferrer" className="hover:text-[#1a2744]/60 transition-colors">inspired by</a> Henry Zoo
             </p>
+            <p className="mt-2 text-[#1a2744]/35 text-[13px] font-label">
+              <a href="https://github.com/mhdempsey/pneuma" target="_blank" rel="noopener noreferrer" className="hover:text-[#1a2744]/60 transition-colors">build your own pneuma</a>
+            </p>
           </div>
         </div>
       )}
